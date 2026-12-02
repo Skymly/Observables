@@ -1,6 +1,6 @@
 # 设计：Server-Sent Events（SSE）域
 
-> 状态：M5（`0.1.0-preview7`）设计稿。本文为维护者设计笔记；面向用户的使用文档见 Observables.Docs `sse.md`。
+> 状态：0.6.0 连接恢复与共享契约。本文为维护者设计笔记；面向用户的使用文档见 Observables.Docs `sse.md`。
 
 ## 1. 动机与定位
 
@@ -16,7 +16,7 @@ SSE（`text/event-stream`）是 `IObservable<T>` 的教科书场景：一条 HTT
 
 工程骨架以 **WebSocket 域**为模板（interface-proxy 模式：`[Sse]` 接口 → 生成 `*GeneratedProxy` + `ModuleInitializer` 注册）。
 
-## 2. 公共面（草案）
+## 2. 公共 API
 
 ### 属性
 
@@ -35,6 +35,9 @@ namespace Observables.Sse;
 public sealed class SseConnection
 {
     public SseConnection(HttpClient httpClient, Uri endpoint);
+    public SseConnection(HttpClient httpClient, Uri endpoint, SseConnectionOptions options);
+    public SseConnection(HttpClient httpClient, Uri endpoint, int maxLineBytes, int maxEventBytes);
+    public SseConnection(HttpClient httpClient, Uri endpoint, int maxLineBytes, int maxEventBytes, SseConnectionOptions options);
     public HttpClient HttpClient { get; }
     public Uri Endpoint { get; }
 }
@@ -90,13 +93,15 @@ public global::R3.Observable<T> Prices =>
 
 SSE 解析（`text/event-stream`，见 [WHATWG HTML §9.2](https://html.spec.whatwg.org/multipage/server-sent-events.html)）：
 
-- 每次订阅发起一次 `GET`（`Accept: text/event-stream`，`HttpCompletionOption.ResponseHeadersRead`）。`204 No Content` 直接结束订阅。其余成功响应须为 `text/event-stream`。
+- 每条 HTTP 流使用 `GET`（`Accept: text/event-stream`，`HttpCompletionOption.ResponseHeadersRead`）。`204 No Content` 正常结束订阅。其余成功响应须为 `text/event-stream`。
 - 解析器接受 LF、CRLF 和 CR。通过 `SseConnection` 可设置行与事件的 UTF-8 字节上限，两项默认均为 1 MiB。
 - 行格式 `field: value`（值前单个空格可选）；`data` 多行以 `\n` 连接；空行派发一个事件。
-- `event` 缺省 → 事件名 `"message"`；`:` 开头为注释（忽略）；`retry` 暂忽略。
+- `event` 缺省时使用 `"message"`。以 `:` 开头的行是注释。
 - payload 反序列化：`T == string` 直接取 `data`；其他类型走 `System.Text.Json`（**net8+**；`netstandard2.0` 仅支持 `string`，与 WebSocket 一致）。
 
-每次订阅独立建立 HTTP 流并按事件名过滤。单连接多路复用、重连和 `Last-Event-ID` 列为后续工作。
+默认每次订阅独立建立 HTTP 流，EOF 正常结束订阅。`SseConnectionOptions.AutoReconnect` 在 EOF 或网络中断后重连，其他 HTTP 状态错误和解析错误结束订阅。默认初始等待时间为 3 秒，连续中断逐次加倍，最长等待 30 秒。有效的 `retry:` 毫秒值调整重连基准，收到事件后重置退避。重连携带最后一个完整事件块的非空 ID，只有 ID 的完整块也更新此值。空 ID 清除续传位置。未结束的事件块和含 NUL 的 ID 不更新续传位置。`SseEvent.Id` 仍表示被派发块自己的 ID。
+
+`ShareConnection` 让同一 `SseConnection` 实例上的同时订阅共享 HTTP 流，并按事件名派发。最后一个订阅取消时关闭流。单个订阅者的载荷错误仅结束该订阅。共享流按接收顺序通知订阅者，新订阅者从加入时开始收数据。`RequestHeaders` 在创建连接时复制，附在首次与后续请求上。`Accept` 与 `Last-Event-ID` 由运行时管理。自定义查询参数放在端点 URI。
 
 解析逻辑置于运行时 `Observables.Sse.SseProtocol`（`public static`），R3 与 Reactive 两桥复用，避免重复实现。
 
@@ -131,7 +136,7 @@ Observables.Sse/
 └── Observables.Sse.Reactive.Tests/           # Reactive E2E
 ```
 
-跨域登记：`eng/Observables.ProjectDefaults.props`（`/Observables.Sse/` 域文件夹）、`ProxyDomainCatalog`、`EmptyProxyInterfaceAnalyzer`、`Observables.slnx`（`/Sse/` 文件夹）、`eng/Observables.BuildManifest.json`（→ 14 包），以及 `eng/nuget-smoke/Sse.{R3,Reactive}.Consumer`。
+跨域登记：`eng/Observables.ProjectDefaults.props`（`/Observables.Sse/` 域文件夹）、`ProxyDomainCatalog`、`EmptyProxyInterfaceAnalyzer`、`Observables.slnx`（`/Sse/` 文件夹）、`eng/Observables.BuildManifest.json`，以及 `eng/nuget-smoke/Sse.{R3,Reactive}.Consumer`。
 
 三个运行时程序集按后端分层（[ADR-003](../adr/ADR-003-backend-neutral-domain-runtime.md)）：
 
@@ -143,9 +148,13 @@ Observables.Sse/
 
 使用 `SseService` 或 R3 的 `SseObservable` 时导入 `using Observables.Sse;`。直接调用 System.Reactive 桥 `SystemReactiveSseAdapter` 时导入 `using Observables.Sse.Reactive;`。两个桥接项目复用中立运行时中的公开静态类 `SseProtocol`。
 
-## 7. 后续（v1 之外）
+## 7. 启用连接选项
 
-- 单连接多路复用（一条 `text/event-stream` 广播至多个事件属性）。
-- 自动重连 + `Last-Event-ID` 续传。
-- `retry:` 字段驱动退避。
-- 自定义请求头 / 查询（可经 `SseConnection` 扩展或 `HttpClient.DefaultRequestHeaders`）。
+```csharp
+var connection = new SseConnection(httpClient, endpoint, new SseConnectionOptions
+{
+    AutoReconnect = true,
+    ShareConnection = true,
+    RequestHeaders = new Dictionary<string, string> { ["X-Region"] = "east" },
+});
+```

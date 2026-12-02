@@ -31,6 +31,8 @@
 
 ソリューション内での開発およびテスト段階では、`Observables.Events.R3.SourceGenerators` などのプロジェクトを `ProjectReference` + `OutputItemType="Analyzer"` で参照します。
 
+1.0.0 以降の SemVer の対象は、ランタイムの公開 API、文書化されたプロキシインターフェイス、パッケージ ID、公開済み診断の意味です。MQTTnet 4 アダプターは保守モードに入り、セキュリティ修正と不具合修正を受け付けます。[互換性ポリシー](./CONTRIBUTING.md#compatibility-from-100)
+
 ## クイックスタート
 
 [NuGet](https://www.nuget.org/profiles/Skym) から対象ドメインのパッケージをインストールし（現在の安定版は [CONTRIBUTING.md](./CONTRIBUTING.md#releases-and-versioning) を参照）、リアクティブバックエンドパッケージを別途追加します。

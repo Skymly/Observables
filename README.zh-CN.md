@@ -31,6 +31,8 @@
 
 开发与测试阶段用解决方案内项目（如 `Observables.Events.R3.SourceGenerators`）通过 `ProjectReference` + `OutputItemType="Analyzer"` 引用。
 
+从 1.0.0 起，SemVer 兼容承诺覆盖运行时公共 API、已记录的代理接口、包 ID 和已发布诊断的语义。MQTTnet 4 适配包进入维护模式，接受安全与正确性修复。[兼容性约定](./CONTRIBUTING.md#compatibility-from-100)
+
 ## 快速开始
 
 在 [NuGet](https://www.nuget.org/profiles/Skym) 安装对应域的包（当前稳定版见 [CONTRIBUTING.md](./CONTRIBUTING.md#releases-and-versioning)），并单独引用反应式后端：

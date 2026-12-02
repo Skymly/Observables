@@ -31,6 +31,8 @@
 
 在解決方案內開發與測試階段，請透過 `ProjectReference` + `OutputItemType="Analyzer"` 直接參考對應的產生器專案（例如 `Observables.Events.R3.SourceGenerators`）。
 
+從 1.0.0 起，SemVer 相容性承諾涵蓋執行階段公開 API、文件所列的代理介面、套件 ID 與已發行診斷的語意。MQTTnet 4 配接器進入維護模式，接受安全性與正確性修正。[相容性政策](./CONTRIBUTING.md#compatibility-from-100)
+
 ## 快速開始
 
 於 [NuGet](https://www.nuget.org/profiles/Skym) 安裝對應領域的套件（目前穩定版請參閱 [CONTRIBUTING.md](./CONTRIBUTING.md#releases-and-versioning)），並另外參考反應式後端套件：

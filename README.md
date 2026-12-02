@@ -31,6 +31,8 @@ Each feature domain ships in pairs, keeping **R3** and **System.Reactive** depen
 
 During in-solution development and testing, reference the generator project directly (for example `Observables.Events.R3.SourceGenerators`) via `ProjectReference` with `OutputItemType="Analyzer"`.
 
+Starting with 1.0.0, SemVer covers public runtime APIs, documented proxy interfaces, package IDs and the meaning of published diagnostics. The MQTTnet 4 adapter receives security and correctness fixes. [Compatibility policy](./CONTRIBUTING.md#compatibility-from-100)
+
 ## Quick Start
 
 Install the desired domain package from [NuGet](https://www.nuget.org/profiles/Skym) (see [CONTRIBUTING.md](./CONTRIBUTING.md#releases-and-versioning) for the current stable version), and add the reactive backend package separately:

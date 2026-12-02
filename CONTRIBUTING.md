@@ -88,6 +88,7 @@ Stable packages are published to [nuget.org](https://www.nuget.org/profiles/Skym
 | **0.4.1** | Patch — engineering-debt ledger: Events generator accessibility/nameability gating, generic receiver constraints, attached-routed type parameters, and OBS2006 on multi-parent conflicting events; RestAPI dead-code removal, flags-enum formatter crash fix, and duplicate `[Headers]` dedup; `RestApiCallScope` clears null options on netstandard2.0 and unlinks out-of-order disposes; OBS0001 detects conflicts across three backend slots via package-declared `Observables<Feature>Backend_*` keys plus marker/symbol fallback (ADR-005); still **20** packages. |
 | **0.5.1** | MQTT transport abstraction, separate MQTTnet 4 and 5 adapters, and a standalone MQTT runtime bring the total to **23** packages. Adds source-generated JSON for RestAPI, MQTT, and Redis and updates R3 to 1.3.1. MQTT applications upgrading from 0.4.x select an adapter and wrap their client before binding a proxy. [MQTT migration](docs/design/mqtt.md#33-传输接口与-mqttnet-适配) |
 | **0.6.0** | SSE subscriptions can reconnect, resume with the last event ID, honor server retry hints, share a connection, and send custom request headers. Existing callers keep independent streams. |
+| **1.0.0** | Freezes the 0.6.0 runtime and proxy contracts across ten domains and 23 packages. The MQTTnet 4 adapter enters maintenance for security and correctness fixes. |
 
 The `v0.5.0` tag exists, but its original publish failed before packages reached nuget.org; `0.5.1` is the first published revision of the 0.5.x feature set.
 
@@ -95,7 +96,7 @@ Preview builds (`0.1.0-preview*`, `0.1.1-preview*`) were published to NuGet with
 
 ### Package set
 
-Version `0.6.0` includes 23 packages across ten domains. Each domain has an R3 and a Reactive package.
+Version `1.0.0` includes 23 packages across ten domains. Each domain has an R3 and a Reactive package.
 
 | Package ID | Domain |
 |------------|--------|
@@ -119,6 +120,8 @@ Version source of truth: `eng/Observables.Package.props` (`PackageVersion` / `Ve
 Observables follows [Semantic Versioning](https://semver.org/) starting with 1.0.0. The 1.x compatibility surface covers public APIs in the NuGet runtime assemblies, documented proxy contracts for supported interfaces, package IDs, and the meaning of published diagnostic IDs.
 
 Minor releases may add compatible APIs, proxy shapes, packages, and diagnostics. Patch releases may correct behavior to match the documented contract. Removing or renaming a public API, invalidating a supported proxy shape, relocating a package under a different ID, or reassigning a published diagnostic ID requires a new major version.
+
+The MQTTnet 4 adapter is in maintenance mode starting with 1.0.0. It receives security and correctness fixes. Future MQTT 5-specific features belong in the MQTTnet 5 adapter. [MQTT transport policy](docs/adr/ADR-004-mqtt-transport-adapters.md)
 
 ## Maintainer publishing
 

@@ -1,15 +1,1 @@
 #nullable enable
-Observables.Sse.SseConnection.SseConnection(System.Net.Http.HttpClient! httpClient, System.Uri! endpoint, Observables.Sse.SseConnectionOptions! options) -> void
-Observables.Sse.SseConnection.SseConnection(System.Net.Http.HttpClient! httpClient, System.Uri! endpoint, int maxLineBytes, int maxEventBytes, Observables.Sse.SseConnectionOptions! options) -> void
-Observables.Sse.SseConnectionOptions
-Observables.Sse.SseConnectionOptions.AutoReconnect.get -> bool
-Observables.Sse.SseConnectionOptions.AutoReconnect.set -> void
-Observables.Sse.SseConnectionOptions.MaxReconnectDelay.get -> System.TimeSpan
-Observables.Sse.SseConnectionOptions.MaxReconnectDelay.set -> void
-Observables.Sse.SseConnectionOptions.ReconnectDelay.get -> System.TimeSpan
-Observables.Sse.SseConnectionOptions.ReconnectDelay.set -> void
-Observables.Sse.SseConnectionOptions.RequestHeaders.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
-Observables.Sse.SseConnectionOptions.RequestHeaders.set -> void
-Observables.Sse.SseConnectionOptions.ShareConnection.get -> bool
-Observables.Sse.SseConnectionOptions.ShareConnection.set -> void
-Observables.Sse.SseConnectionOptions.SseConnectionOptions() -> void

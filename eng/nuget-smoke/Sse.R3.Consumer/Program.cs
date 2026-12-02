@@ -1,3 +1,4 @@
+using Observables.NuGetSmoke.Sse;
 using Observables.Sse;
 using R3;
 
@@ -15,14 +16,22 @@ public interface ISmokeFeed
 
 public static class Program
 {
-    public static void Main()
+    public static async Task Main()
     {
-        using HttpClient http = new();
-        SseConnection connection = new(http, new Uri("https://example.invalid/events"));
-        ISmokeFeed hub = SseService.For<ISmokeFeed>(connection);
-        if (hub is null)
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var handler = new ResumingFeedHandler();
+        using var http = new HttpClient(handler);
+        var connection = new SseConnection(http, new Uri("https://example.invalid/events"), new SseConnectionOptions
         {
-            throw new InvalidOperationException("Sse R3 generated proxy was not created.");
+            AutoReconnect = true,
+            ShareConnection = true,
+            RequestHeaders = new Dictionary<string, string> { ["X-Feed"] = "prices" },
+        });
+        var feed = SseService.For<ISmokeFeed>(connection);
+        var prices = await feed.Prices.ToArrayAsync(deadline.Token);
+        if (!prices.SequenceEqual(["100", "101"]) || handler.Attempts != 3)
+        {
+            throw new InvalidOperationException("The packaged SSE proxy did not resume and complete.");
         }
 
         Console.WriteLine("Observables.Sse.R3 consumer smoke OK");

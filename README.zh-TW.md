@@ -275,7 +275,7 @@ var feed = SseService.For<IPriceFeed>(new SseConnection(httpClient, endpoint));
 using var d = feed.Prices.Subscribe(tick => Console.WriteLine(tick));
 ```
 
-每次 `Subscribe` 都會建立一次 SSE 連線；`string` 直接透傳，其餘型別使用 `System.Text.Json` 反序列化。
+預設每次訂閱都會開啟獨立的 SSE 連線。在 `SseConnectionOptions` 中啟用 `AutoReconnect`，斷線後便會帶上 `Last-Event-ID` 接續接收事件。伺服器可以指定重試間隔。啟用 `ShareConnection` 可讓多個事件訂閱共用連線，`RequestHeaders` 可設定要求標頭。字串直接傳遞，其他型別在 .NET 8 以上使用 `System.Text.Json` 還原序列化。
 
 ## Nats（Core NATS）
 

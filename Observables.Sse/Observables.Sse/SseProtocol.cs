@@ -29,7 +29,7 @@ public readonly struct SseEvent
 
     /// <summary>
     /// The <c>id</c> field from this dispatched block, if any.
-    /// This is not the EventSource Last-Event-ID string; Observables does not persist last-id across blocks or reconnect.
+    /// The stream separately tracks the most recent ID for reconnect requests.
     /// </summary>
     public string? Id { get; }
 }
@@ -64,10 +64,18 @@ public static class SseProtocol
             CancellationToken.None);
     }
 
-    internal static async System.Threading.Tasks.Task<SseEvent?> ReadEventAsync(
+    internal static Task<SseEvent?> ReadEventAsync(
         StreamReader reader,
         int maxLineBytes,
         int maxEventBytes,
+        CancellationToken cancellationToken) =>
+        ReadEventAsync(reader, maxLineBytes, maxEventBytes, null, cancellationToken);
+
+    static async Task<SseEvent?> ReadEventAsync(
+        StreamReader reader,
+        int maxLineBytes,
+        int maxEventBytes,
+        ReconnectState? reconnect,
         CancellationToken cancellationToken)
     {
         if (maxLineBytes <= 0)
@@ -99,6 +107,11 @@ public static class SseProtocol
             var (line, lineBytes) = lineResult;
             if (line.Length == 0)
             {
+                if (reconnect is not null && id is not null)
+                {
+                    reconnect.LastEventId = id;
+                }
+
                 var dispatched = TryDispatch(hasDataField, eventName, data, id);
                 if (dispatched is not null)
                 {
@@ -151,8 +164,11 @@ public static class SseProtocol
                     hasDataField = true;
                     data.Append(value).Append('\n');
                     break;
-                case "id":
+                case "id" when value.IndexOf('\0') < 0:
                     id = value;
+                    break;
+                case "retry":
+                    reconnect?.SetRetry(value);
                     break;
             }
         }
@@ -277,6 +293,39 @@ public static class SseProtocol
         Action onCompleted,
         CancellationToken cancellationToken)
     {
+        void Dispatch(SseEvent item) => onNext(Deserialize<T>(item.Data));
+
+        if (connection.SharedStream is { } shared)
+        {
+            try
+            {
+                await shared.SubscribeAsync(eventName, Dispatch, cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw new OperationCanceledException(cancellationToken);
+            }
+        }
+        else
+        {
+            await RunStreamAsync(connection, item =>
+            {
+                if (item.EventName == eventName)
+                {
+                    Dispatch(item);
+                }
+            }, cancellationToken).ConfigureAwait(false);
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        onCompleted();
+    }
+
+    internal static async Task RunStreamAsync(
+        SseConnection connection,
+        Action<SseEvent> onEvent,
+        CancellationToken cancellationToken)
+    {
         if (connection.MaxLineBytes <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(connection), connection.MaxLineBytes, "MaxLineBytes must be positive.");
@@ -287,17 +336,55 @@ public static class SseProtocol
             throw new ArgumentOutOfRangeException(nameof(connection), connection.MaxEventBytes, "MaxEventBytes must be positive.");
         }
 
+        var reconnect = connection.AutoReconnect ? new ReconnectState(connection) : null;
+        while (!await RunAttemptAsync(connection, reconnect, onEvent, cancellationToken).ConfigureAwait(false))
+        {
+            if (reconnect is null)
+            {
+                return;
+            }
+
+            await reconnect.DelayAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    static async Task<bool> RunAttemptAsync(
+        SseConnection connection,
+        ReconnectState? reconnect,
+        Action<SseEvent> onEvent,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         using var request = new HttpRequestMessage(HttpMethod.Get, connection.Endpoint);
         request.Headers.Accept.ParseAdd("text/event-stream");
 
-        using var response = await connection.HttpClient
-            .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-            .ConfigureAwait(false);
+        foreach (var header in connection.RequestHeaders)
+        {
+            request.Headers.Add(header.Key, header.Value);
+        }
+
+        if (reconnect is { LastEventId.Length: > 0 })
+        {
+            request.Headers.TryAddWithoutValidation("Last-Event-ID", reconnect.LastEventId);
+        }
+
+        HttpResponseMessage openedResponse;
+        try
+        {
+            openedResponse = await connection.HttpClient
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception exception) when (reconnect is not null && IsInterrupted(exception, cancellationToken))
+        {
+            return false;
+        }
+
+        using var response = openedResponse;
         response.EnsureSuccessStatusCode();
         if (response.StatusCode == HttpStatusCode.NoContent)
         {
-            onCompleted();
-            return;
+            return true;
         }
 
         var content = response.Content;
@@ -323,11 +410,20 @@ public static class SseProtocol
             response);
 #endif
 
+        Stream stream;
+        try
+        {
 #if NET8_0_OR_GREATER
-        using var stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
 #else
-        using var stream = await content.ReadAsStreamAsync().ConfigureAwait(false);
+            stream = await content.ReadAsStreamAsync().ConfigureAwait(false);
 #endif
+        }
+        catch (Exception exception) when (reconnect is not null && IsInterrupted(exception, cancellationToken))
+        {
+            return false;
+        }
+
         using var reader = new StreamReader(stream, Encoding.UTF8);
 
         while (true)
@@ -341,6 +437,7 @@ public static class SseProtocol
                         reader,
                         connection.MaxLineBytes,
                         connection.MaxEventBytes,
+                        reconnect,
                         cancellationToken)
                     .ConfigureAwait(false);
             }
@@ -348,17 +445,61 @@ public static class SseProtocol
             {
                 throw new OperationCanceledException(cancellationToken);
             }
+            catch (Exception exception) when (reconnect is not null && IsInterrupted(exception, cancellationToken))
+            {
+                return false;
+            }
 
             if (sseEvent is null)
             {
-                onCompleted();
+                return false;
+            }
+
+            reconnect?.ResetBackoff();
+            onEvent(sseEvent.Value);
+        }
+    }
+
+    static bool IsInterrupted(Exception exception, CancellationToken cancellationToken) =>
+        !cancellationToken.IsCancellationRequested &&
+        exception is HttpRequestException or IOException or OperationCanceledException;
+
+    sealed class ReconnectState(SseConnection connection)
+    {
+        int retryMilliseconds = connection.ReconnectDelayMilliseconds;
+        int nextDelayMilliseconds = connection.ReconnectDelayMilliseconds;
+
+        public string LastEventId { get; set; } = string.Empty;
+
+        public void SetRetry(string value)
+        {
+            if (value.Length == 0)
+            {
                 return;
             }
 
-            if (sseEvent.Value.EventName == eventName)
+            long milliseconds = 0;
+            foreach (char digit in value)
             {
-                onNext(Deserialize<T>(sseEvent.Value.Data));
+                if (digit is < '0' or > '9')
+                {
+                    return;
+                }
+
+                milliseconds = Math.Min(milliseconds * 10 + digit - '0', connection.MaxReconnectDelayMilliseconds);
             }
+
+            retryMilliseconds = (int)Math.Max(1, milliseconds);
+            ResetBackoff();
+        }
+
+        public void ResetBackoff() => nextDelayMilliseconds = retryMilliseconds;
+
+        public Task DelayAsync(CancellationToken cancellationToken)
+        {
+            int delay = nextDelayMilliseconds;
+            nextDelayMilliseconds = (int)Math.Min(delay * 2L, connection.MaxReconnectDelayMilliseconds);
+            return Task.Delay(delay, cancellationToken);
         }
     }
 }

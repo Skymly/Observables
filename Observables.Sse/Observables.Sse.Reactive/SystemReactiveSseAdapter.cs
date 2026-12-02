@@ -1,4 +1,3 @@
-using System.Net.Http;
 using System.Reactive.Linq;
 using Observables.Sse;
 #if NET8_0_OR_GREATER
@@ -11,9 +10,9 @@ namespace Observables.Sse.Reactive;
 public static class SystemReactiveSseAdapter
 {
     /// <summary>
-    /// Opens a connection per subscription and emits payloads of the named event,
+    /// Emits payloads of the named event using the connection's sharing and reconnection options,
     /// deserialized to <typeparamref name="T"/> (string passthrough; JSON on net8.0+).
-    /// Header-phase <see cref="HttpClient.Timeout"/> and other non-subscription faults
+    /// HTTP or stream errors that are not retried
     /// terminate through <c>OnError</c>. Payload deserialization errors are also terminal.
     /// Local subscription cancellation stays silent.
     /// </summary>

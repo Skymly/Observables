@@ -56,7 +56,7 @@
             <summary>拼接后的 <c>data</c> 负载（不含尾部换行符）。存在空的 <c>data:</c> 字段时为空字符串。</summary>
         </member>
         <member name="P:Observables.Sse.SseEvent.Id">
-            <summary>本分发块中的 <c>id</c> 字段（若有）。不是 EventSource 的 Last-Event-ID；本库不会在块之间或重连时持久化 last-id。</summary>
+            <summary>本分发块中的 <c>id</c> 字段（若有）。连接另行跟踪最近的 ID 用于重连。</summary>
         </member>
         <member name="T:Observables.Sse.SseProtocol">
             <summary>
@@ -97,6 +97,30 @@
         </member>
         <member name="T:Observables.GeneratedProxyFactoryRegistry`1">
             <summary>各 Feature *Service.For 共用的生成代理工厂登记表。</summary>
+        </member>
+        <member name="M:Observables.Sse.SseConnection.#ctor(System.Net.Http.HttpClient,System.Uri,Observables.Sse.SseConnectionOptions)">
+            <summary>绑定 HTTP 客户端、端点以及请求和重连选项。</summary>
+        </member>
+        <member name="M:Observables.Sse.SseConnection.#ctor(System.Net.Http.HttpClient,System.Uri,System.Int32,System.Int32,Observables.Sse.SseConnectionOptions)">
+            <summary>绑定 HTTP 客户端、端点、连接选项与消息大小限制。</summary>
+        </member>
+        <member name="T:Observables.Sse.SseConnectionOptions">
+            <summary>配置 SSE 连接的自动重连、请求头与流共享。</summary>
+        </member>
+        <member name="P:Observables.Sse.SseConnectionOptions.AutoReconnect">
+            <summary>在流结束或网络中断后重连。HTTP 204 结束订阅。</summary>
+        </member>
+        <member name="P:Observables.Sse.SseConnectionOptions.ShareConnection">
+            <summary>同一连接实例上的并发订阅共享一条 HTTP 流。</summary>
+        </member>
+        <member name="P:Observables.Sse.SseConnectionOptions.ReconnectDelay">
+            <summary>第一次重连前的等待时间，默认三秒。</summary>
+        </member>
+        <member name="P:Observables.Sse.SseConnectionOptions.MaxReconnectDelay">
+            <summary>重连等待时间的上限，默认三十秒。</summary>
+        </member>
+        <member name="P:Observables.Sse.SseConnectionOptions.RequestHeaders">
+            <summary>每次请求附带的自定义请求头。连接负责 Accept 和 Last-Event-ID。</summary>
         </member>
     </members>
 </doc>

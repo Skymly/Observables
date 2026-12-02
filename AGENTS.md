@@ -2,6 +2,10 @@
 
 Roslyn incremental source generators bridging event and IO boundaries to reactive APIs (`R3`, `System.Reactive`, and a planned `ReactiveUI.Primitives` backend per [ADR-005](docs/adr/ADR-005-primitives-backend-adopt.md)). Companion repositories: [Observables.Docs](https://github.com/Skymly/Observables.Docs) and [Observables.Samples](https://github.com/Skymly/Observables.Samples). Roadmap and exit criteria live in [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
+## 1.x maintenance
+
+For changes to runtime APIs, generated proxy contracts, package IDs or diagnostic meanings, apply the [1.0.0 SemVer commitment](CONTRIBUTING.md#compatibility-from-100). At release freeze, check every published runtime assembly and TFM against its [PublicAPI baseline](docs/design/public-api.md). For the MQTTnet 4 adapter, limit 1.x changes to security and correctness fixes under [ADR-004](docs/adr/ADR-004-mqtt-transport-adapters.md).
+
 ## Build & Verify
 
 ```powershell

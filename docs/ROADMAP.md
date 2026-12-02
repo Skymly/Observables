@@ -4,12 +4,12 @@
 
 > 版本号、tag、发版均须维护者明确批准；本文件中的版本号为规划占位，不构成自动发版授权。
 
-## 现状基线（0.5.1）
+## 现状基线（0.6.0）
 
 | 维度 | 现状 |
 |------|------|
 | 已实现域 | **Events**、**RestAPI**、**SignalR**、**Mqtt**、**WebSocket**、**Grpc**、**Sse**、**Nats**、**Postgres**、**Redis**（运行时 + 双路生成器 + 测试） |
-| 发版产物 | **`0.5.1`**（**23 包** + 23 snupkg） |
+| 发版产物 | **`0.6.0`**（**23 包** + 23 snupkg） |
 | 诊断 | 已发布规则见各 `AnalyzerReleases.Shipped.md` |
 | 质量 | Windows 和 Ubuntu CI，覆盖 .NET 8、9、10；`PackVerify` 和 28 个本地 NuGet 消费者 |
 | 对外文档 | 稳定包发布后通过独立 PR 同步 Observables.Docs 和 Observables.Samples。nuget.org `0.2.2` Reactive 包的未声明 R3 引用仍在，暂缓 deprecate（R0-5）。 |
@@ -95,16 +95,15 @@ R1 与 R2 可并行。R4 依赖 R1、R2 出口满足，且 R3 至少完成 R3-1�
 
 ### R3 — `0.6.0`：深化既有域
 
-按用户价值排序：
+| 项目 | 0.6.0 与 1.0 的范围 |
+|------|--------------------|
+| R3-1 SSE | 双后端支持自动重连、`Last-Event-ID`、服务端 `retry:`、共享连接和请求头。默认每次订阅独立连接。见 [SSE 设计](design/sse.md#7-启用连接选项)。 |
+| R3-2 SignalR 上行流 | 留待 1.x 评估。先确定客户端流参数的取消和释放契约，现有不支持的参数继续报 OBS4006。 |
+| R3-3 MQTT 5 请求–响应 | 留待 1.x 评估。需定义 MQTTnet 5 能力协商、响应主题及相关数据的所有权。 |
+| R3-4 JetStream 有序消费者 | 留待 1.x 按 ADR-002 评估无确认消费与序列恢复的语义。当前支持 Core NATS。 |
+| NATS / Postgres JSON 注册 | 工作区候选 `RegisterJson<T>(JsonTypeInfo<T>)` 涉及每类型序列化器、默认回退和 trim/AOT 标注。保留现有注册 API，在 1.x 单独验证后再决定是否引入。 |
 
-| # | 行动项 | 说明 |
-|---|--------|------|
-| R3-1 | **SSE 韧性** | 自动重连 + `Last-Event-ID` 续传、`retry:` 退避、单连接多路复用、自定义请求头（见 [`sse.md`](design/sse.md) §7）。LLM 流式输出普遍走 SSE，最可能带来外部用户 |
-| R3-2 | SignalR 上行流 | 客户端 → 服务端 `IAsyncEnumerable<T>` / `ChannelReader<T>` 参数（当前报 OBS4006） |
-| R3-3 | MQTT 5 请求-响应 | 依赖 R2-A；仅 MQTTnet 5 适配包提供（能力位） |
-| R3-4 | NATS JetStream 有序消费者 | 先按 [ADR-002](adr/ADR-002-domain-admission-and-ranking.md) §1 过形态白名单（有序消费者无 ack，预期可过）；不过则出局 |
-
-**出口**：R3-1 落地并发版；R3-2 – R3-4 各自落地或明确出局。
+R3 以 SSE 发版为出口。ReactiveUI.Primitives 按 ADR-005 单独排期，扩域沿用 R5 的需求门槛。
 
 ### R4 — `1.0.0`
 
@@ -135,9 +134,9 @@ R1 与 R2 可并行。R4 依赖 R1、R2 出口满足，且 R3 至少完成 R3-1�
 
 | 段 | 域 | 已发布 |
 |----|----|--------|
-| `OBS0001`–`OBS0002` | Shared（包冲突、开放泛型代理） | 0001–0002 |
+| `OBS0001`–`OBS0003` | Shared（包冲突、泛型代理接口与方法） | 0001–0003 |
 | `OBS2001`–`OBS2999` | Events | 2001–2006（2005 为内部 fail-safe） |
-| `OBS3001`–`OBS3999` | RestAPI | 3001–3008（3006 为内部 fail-safe） |
+| `OBS3001`–`OBS3999` | RestAPI | 3001–3010（3006 为内部 fail-safe） |
 | `OBS4001`–`OBS4999` | SignalR | 4001–4009（4008 为内部 fail-safe） |
 | `OBS5001`–`OBS5999` | Mqtt | 5001–5008（5008 为内部 fail-safe） |
 | `OBS6001`–`OBS6999` | WebSocket | 6001–6008（6008 为内部 fail-safe） |
@@ -147,7 +146,7 @@ R1 与 R2 可并行。R4 依赖 R1、R2 出口满足，且 R3 至少完成 R3-1�
 | `OBS10001`–`OBS10999` | Postgres | 10001–10008（10008 为内部 fail-safe；10007 空接口，Shared Analyzer） |
 | `OBS11001`–`OBS11999` | Redis | 11001–11008（11008 为内部 fail-safe；11007 空接口，Shared Analyzer） |
 
-合计 **82** 个。新增诊断须落入对应段并在 `AnalyzerReleases.Unshipped.md` 登记（见 AGENTS.md）。
+合计 **85** 个。新增诊断须落入对应段并在 `AnalyzerReleases.Unshipped.md` 登记（见 AGENTS.md）。
 
 ## 已决定不做 / 搁置
 

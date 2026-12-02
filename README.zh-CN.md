@@ -275,7 +275,7 @@ var feed = SseService.For<IPriceFeed>(new SseConnection(httpClient, endpoint));
 using var d = feed.Prices.Subscribe(tick => Console.WriteLine(tick));
 ```
 
-每次 `Subscribe` 发起一次 SSE 连接；`string` 直接透传，其它类型按 `System.Text.Json` 反序列化。
+默认每次订阅独立打开一条 SSE 连接。在 `SseConnectionOptions` 中启用 `AutoReconnect`，断线后会带上 `Last-Event-ID` 续传。服务端可以指定重试间隔。启用 `ShareConnection` 可让多个事件订阅共用连接，`RequestHeaders` 可设置请求头。字符串直接透传，其他类型在 .NET 8 及以上使用 `System.Text.Json` 反序列化。
 
 ## Nats（Core NATS）
 

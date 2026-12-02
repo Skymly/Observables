@@ -275,7 +275,7 @@ var feed = SseService.For<IPriceFeed>(new SseConnection(httpClient, endpoint));
 using var d = feed.Prices.Subscribe(tick => Console.WriteLine(tick));
 ```
 
-`Subscribe` ごとに 1 本の SSE 接続を開始します；`string` はそのまま通過し、その他の型は `System.Text.Json` でデシリアライズされます。
+既定では購読ごとに SSE 接続を開きます。`SseConnectionOptions` の `AutoReconnect` を有効にすると、切断後に `Last-Event-ID` を送って受信を再開します。サーバーは再試行間隔を指定できます。`ShareConnection` で複数の購読が接続を共有し、`RequestHeaders` でリクエストヘッダーを設定できます。文字列はそのまま渡され、その他の型は .NET 8 以降で `System.Text.Json` によりデシリアライズされます。
 
 ## Nats（Core NATS）
 

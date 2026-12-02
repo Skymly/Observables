@@ -275,7 +275,7 @@ var feed = SseService.For<IPriceFeed>(new SseConnection(httpClient, endpoint));
 using var d = feed.Prices.Subscribe(tick => Console.WriteLine(tick));
 ```
 
-Each `Subscribe` opens an SSE connection; `string` passes through directly, while other types are deserialized with `System.Text.Json`.
+Each subscription opens its own SSE connection by default. Set `AutoReconnect` in `SseConnectionOptions` to resume with `Last-Event-ID` after a disconnect. The server can set the retry delay. Set `ShareConnection` to route several event subscriptions over the same connection, and use `RequestHeaders` for custom headers. Strings pass through directly. Other payload types use `System.Text.Json` on .NET 8 and later.
 
 ## Nats (Core NATS)
 

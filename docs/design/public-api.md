@@ -1,4 +1,4 @@
-# Public API baseline (M7)
+# Public API baseline
 
 Observables locks the **NuGet `lib/` runtime surface** with [`Microsoft.CodeAnalysis.PublicApiAnalyzers`](https://www.nuget.org/packages/Microsoft.CodeAnalysis.PublicApiAnalyzers) (`3.3.2`, pinned in [`Directory.Packages.props`](../../Directory.Packages.props)).
 
@@ -11,7 +11,7 @@ Observables locks the **NuGet `lib/` runtime surface** with [`Microsoft.CodeAnal
 | 9 Reactive bridges (`Observables.<Feature>.Reactive/`) | Source generators, Analyzers, CodeFixes, tests |
 | 2 MQTTnet transport adapters (`Observables.Mqtt.MQTTnet4/`, `Observables.Mqtt.MQTTnet5/`) | |
 | Attributes, services, adapters shipped in meta-packages | `.Package` traversal/pack projects, `nuget-smoke` |
-| | `Observables.RestAPI.HttpClientFactory` (optional; not in 20-pack manifest) |
+| | `Observables.RestAPI.HttpClientFactory` (optional; outside the 23-package manifest) |
 
 The 28 projects are identified by their checked-in `PublicAPI/<tfm>/PublicAPI.Shipped.txt` files. List the project directories from the repository root with this command.
 
@@ -29,6 +29,14 @@ Each project keeps:
 - `PublicAPI.Unshipped.txt` — APIs added since the last release (empty after a freeze).
 
 Both files start with `#nullable enable` so nullable annotations appear in the baseline.
+
+## 1.0.0 compatibility baseline
+
+The 23 published package IDs comprise two backend packages for each of ten domains, the neutral MQTT runtime and its two transport adapters. Across these packages, `lib/` delivers 28 distinct runtime assemblies in 108 assembly/framework combinations. Each combination has a Shipped baseline and an Unshipped file. The SSE options and constructor overloads entered the baselines in 0.6.0. The 1.0 freeze carries that runtime surface forward.
+
+The compatibility promise also covers documented proxy interfaces. The Events generators bind supported event signatures. RestAPI generates HTTP method proxies. The other IO generators bind domain attributes to the documented subscription properties and operation methods. Each domain design and its generator tests define the supported signatures, return types and diagnostics. The release consumer matrix compiles these contracts against the packaged generators and runs the resulting applications.
+
+The 85 distinct IDs in the analyzer and generator `AnalyzerReleases.Shipped.md` files retain their meanings. Some historical analyzer release headings (such as `Release 1.1`) already appeared in 0.x packages. Package release history is recorded in [CONTRIBUTING.md](../../CONTRIBUTING.md#release-history-stable). Its [SemVer policy](../../CONTRIBUTING.md#compatibility-from-100) defines which changes require a new major version.
 
 ## Multi-targeting
 
